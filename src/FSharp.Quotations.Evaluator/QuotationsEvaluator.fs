@@ -150,6 +150,17 @@ module QuotationEvaluationTypes =
         // Expr.*Get
         | Patterns.FieldGet(objOpt,fieldInfo) -> Expression.Field(ConvObjArg env objOpt None, fieldInfo) |> asExpr
 
+        // A struct tuple keeps its items in the fields Item1 to Item7 and Rest.
+        // FSharpValue.PreComputeTuplePropertyInfo does not support struct tuples.
+        | Patterns.TupleGet(arg,n) when arg.Type.IsValueType ->
+             let rec build (ty: Type) (argP: Expression) n =
+                 if n < 7 then
+                     Expression.Field(argP, "Item" + string (n + 1)) |> asExpr
+                 else
+                     let rest = ty.GetField "Rest"
+                     build rest.FieldType (Expression.Field(argP, rest) |> asExpression) (n - 7)
+             build arg.Type (ConvExpr env arg) n
+
         | Patterns.TupleGet(arg,n) -> 
              let argP = ConvExpr env arg 
              let rec build ty argP n = 
@@ -386,7 +397,8 @@ module QuotationEvaluationTypes =
             Expression.Lambda(dty, bodyP, vsP) |> asExpr 
 
         | Patterns.NewTuple(args) -> 
-             let tupTy = args |> List.map (fun arg -> arg.Type) |> Array.ofList |> Reflection.FSharpType.MakeTupleType
+             // The type of the node is a struct tuple type for a struct tuple.
+             let tupTy = inp.Type
              let argsP = ConvExprs env args 
              let rec build ty (argsP: Expression[]) = 
                  match Reflection.FSharpValue.PreComputeTupleConstructorInfo(ty) with 
