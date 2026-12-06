@@ -143,8 +143,10 @@ module QuotationEvaluationTypes =
         | DerivedPatterns.OrElse(x1,x2)  -> Expression.OrElse(ConvExpr env x1, ConvExpr env x2)  |> asExpr
         | Patterns.Value(x,ty)           -> Expression.Constant(x,ty)                            |> asExpr
 
-        // REVIEW: exact F# semantics for TypeAs and TypeIs
-        | Patterns.Coerce(x,toTy)             -> Expression.TypeAs(ConvExpr env x,toTy) |> asExpr
+        // Coerce is an upcast. TypeAs does not accept a value type as the target type, but Convert does.
+        // Convert also raises InvalidCastException for a coercion that is not valid, as a cast does.
+        | Patterns.Coerce(x,toTy)             -> Expression.Convert(ConvExpr env x,toTy) |> asExpr
+        // REVIEW: exact F# semantics for TypeIs
         | Patterns.TypeTest(x,toTy)           -> Expression.TypeIs(ConvExpr env x,toTy) |> asExpr
         
         // Expr.*Get

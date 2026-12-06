@@ -613,6 +613,20 @@ let TypeTests() =
         checkEval "2ver9eQrwV" (<@ match box c2 with :? C1  -> 2 | :? C0 -> 1 | _ -> 3  @>) 2
         checkEval "2ver9eQrwN" (<@ match box c3 with :? C1  as c1 when c1.P = "2"  -> 2 | :? C0 -> 1 | _ -> 3  @>) 2
 
+// https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/49
+[<Fact>]
+let CoerceTests() =
+        let number = 5
+        checkEval ":> obj" <@ number :> obj @> (box 5)
+        checkEval ":> IComparable" <@ (number :> System.IComparable).CompareTo 4 @> 1
+
+        // The F# compiler does not write these coercions, but a quotation built with the Expr API can contain them.
+        Assert.Equal(box 5, Expr.Coerce(Expr.Value 5, typeof<int>).EvaluateUntyped())
+        Assert.Equal(box 5, Expr.Coerce(Expr.Value 5, typeof<System.Nullable<int>>).EvaluateUntyped())
+        new System.Action(fun () -> Expr.Coerce(Expr.Value(box "text", typeof<obj>), typeof<System.Uri>).EvaluateUntyped() |> ignore)
+        |> Assert.Throws<System.InvalidCastException>
+        |> ignore
+
 [<Fact>]
 let NonGenericUnionTests0() = 
         let c1 = Union10.Case1 "meow"
