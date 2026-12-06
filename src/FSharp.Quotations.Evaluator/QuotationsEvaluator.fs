@@ -203,7 +203,7 @@ module QuotationEvaluationTypes =
                 if x1.Type = typeof<string> then
                     parse (ConvExprs env args) |> asExpr
                 else
-                    Expression.Convert (ConvExpr env x1, t) |> asExpr
+                    Expression.ConvertChecked (ConvExpr env x1, t) |> asExpr
 
             let transComparison x1 x2 exprConstructor exprErasedConstructor (intrinsic : MethodInfo) =
                 let e1 = ConvExpr env x1
