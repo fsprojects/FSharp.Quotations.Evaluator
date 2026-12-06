@@ -266,6 +266,7 @@ let ``-> <=`` = getGenericMethodInfo <@ ( <= ) @>
 let ``-> <>`` = getGenericMethodInfo <@ ( <> ) @>
 
 let ``-> ~-`` = getGenericMethodInfo <@ ( ~-) : int -> int @>
+let ``-> ~+`` = getGenericMethodInfo <@ ( ~+) : int -> int @>
 let ``-> +`` = getGenericMethodInfo <@ (+) @>
 let ``-> /`` = getGenericMethodInfo <@ (/) @>
 let ``-> -`` = getGenericMethodInfo <@ (-) @>
@@ -297,6 +298,8 @@ let ``-> byte``    = getGenericMethodInfo <@ byte @>
 let ``-> uint16``  = getGenericMethodInfo <@ uint16 @>
 let ``-> uint32``  = getGenericMethodInfo <@ uint32 @>
 let ``-> uint64``  = getGenericMethodInfo <@ uint64 @>
+let ``-> nativeint``  = getGenericMethodInfo <@ nativeint @>
+let ``-> unativeint`` = getGenericMethodInfo <@ unativeint @>
 
 let ``-> checked.char``   = getGenericMethodInfo <@ Checked.char @>
 let ``-> checked.sbyte``  = getGenericMethodInfo <@ Checked.sbyte @>
@@ -308,6 +311,8 @@ let ``-> checked.byte``   = getGenericMethodInfo <@ Checked.byte @>
 let ``-> checked.uint16`` = getGenericMethodInfo <@ Checked.uint16 @>
 let ``-> checked.uint32`` = getGenericMethodInfo <@ Checked.uint32 @>
 let ``-> checked.uint64`` = getGenericMethodInfo <@ Checked.uint64 @>
+let ``-> checked.nativeint``  = getGenericMethodInfo <@ Checked.nativeint @>
+let ``-> checked.unativeint`` = getGenericMethodInfo <@ Checked.unativeint @>
 
 let ``-> getArray`` = getGenericMethodInfo <@ LanguagePrimitives.IntrinsicFunctions.GetArray : int[] -> int -> int @>
 let ``-> setArray`` = getGenericMethodInfo <@ LanguagePrimitives.IntrinsicFunctions.SetArray : int[] -> int -> int -> unit @>

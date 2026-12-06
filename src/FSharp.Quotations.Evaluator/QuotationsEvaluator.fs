@@ -205,6 +205,44 @@ module QuotationEvaluationTypes =
                 else
                     Expression.Convert (ConvExpr env x1, t) |> asExpr
 
+            // LINQ converts to IntPtr and UIntPtr only with their op_Explicit operators, which take an integer of
+            // the pointer size. Thus, the value is converted to that integer type first. For a primitive value, LINQ
+            // then emits the same conv instruction as the F# compiler: with sign extension from a signed type,
+            // without it from an unsigned type, and with a range check (conv.ovf) for the checked conversions.
+            let convertToNativeInteger (x1: Expr) (nativeType: Type) isChecked =
+                let pointerSizedType signed =
+                    match signed, IntPtr.Size with
+                    | true, 4 -> typeof<int32>
+                    | true, _ -> typeof<int64>
+                    | false, 4 -> typeof<uint32>
+                    | false, _ -> typeof<uint64>
+                let convert isChecked (e: Expression) targetType =
+                    if e.Type = targetType then e
+                    elif isChecked then Expression.ConvertChecked (e, targetType) |> asExpression
+                    else Expression.Convert (e, targetType) |> asExpression
+                let toNativeType isChecked (e: Expression) =
+                    let pointerSized = convert isChecked e (pointerSizedType (nativeType = typeof<nativeint>))
+                    convert false pointerSized nativeType |> asExpr
+
+                let value = ConvExpr env x1
+                // F# converts an enum value like a value of its underlying type.
+                let value = if x1.Type.IsEnum then convert false value (Enum.GetUnderlyingType x1.Type) else value
+                if value.Type = nativeType then
+                    value |> asExpr
+                elif value.Type = typeof<string> then
+                    // ParseIntPtr and ParseUIntPtr parse an int64 and convert it with a range check.
+                    toNativeType true (parseInt64Expr [| value |])
+                elif value.Type = typeof<decimal> then
+                    // F# converts a decimal to int64 or uint64 first. These conversions always check the range.
+                    toNativeType isChecked (convert false value (if nativeType = typeof<nativeint> then typeof<int64> else typeof<uint64>))
+                elif value.Type = typeof<nativeint> || value.Type = typeof<unativeint> then
+                    toNativeType isChecked (convert false value (pointerSizedType (value.Type = typeof<nativeint>)))
+                elif value.Type.IsPrimitive then
+                    toNativeType isChecked value
+                else
+                    // Other types define op_Explicit.
+                    convert isChecked value nativeType |> asExpr
+
             let transComparison x1 x2 exprConstructor exprErasedConstructor (intrinsic : MethodInfo) =
                 let e1 = ConvExpr env x1
                 let e2 = ConvExpr env x2
@@ -242,6 +280,9 @@ module QuotationEvaluationTypes =
 
             | Λ ``-> not`` (_,_,[x1])    -> unary  x1    Expression.Not
             | Λ ``-> ~-``  (_,_,[x1])    -> unary  x1    Expression.Negate
+            // For a primitive type, F# returns the operand. LINQ does not define UnaryPlus for some of these types, for example byte.
+            | Λ ``-> ~+``  (_,_,[x1]) when x1.Type.IsPrimitive -> unary x1 id
+            | Λ ``-> ~+``  (_,_,[x1])    -> unary  x1    Expression.UnaryPlus
             | Λ ``-> +``   (_,_,[x1;x2]) -> binary x1 x2 Expression.Add
             | Λ ``-> /``   (_,_,[x1;x2]) -> binary x1 x2 Expression.Divide
             | Λ ``-> -``   (_,_,[x1;x2]) -> binary x1 x2 Expression.Subtract
@@ -276,6 +317,8 @@ module QuotationEvaluationTypes =
             | Λ ``-> uint16``  (_,_,[x1]) -> convertOrParse x1 typeof<uint16> parseUInt16Expr
             | Λ ``-> uint32``  (_,_,[x1]) -> convertOrParse x1 typeof<uint32> parseUInt32Expr
             | Λ ``-> uint64``  (_,_,[x1]) -> convertOrParse x1 typeof<uint64> parseUInt64Expr
+            | Λ ``-> nativeint``  (_,_,[x1]) -> convertToNativeInteger x1 typeof<nativeint> false
+            | Λ ``-> unativeint`` (_,_,[x1]) -> convertToNativeInteger x1 typeof<unativeint> false
              /// REVIEW: convert with method witness
 
             | Λ ``-> checked.char``   (_,_,[x1]) -> convertCheckedOrParse x1 typeof<char> parseCharExpr
@@ -288,6 +331,8 @@ module QuotationEvaluationTypes =
             | Λ ``-> checked.uint16`` (_,_,[x1]) -> convertCheckedOrParse x1 typeof<uint16> parseUInt16Expr
             | Λ ``-> checked.uint32`` (_,_,[x1]) -> convertCheckedOrParse x1 typeof<uint32> parseUInt32Expr
             | Λ ``-> checked.uint64`` (_,_,[x1]) -> convertCheckedOrParse x1 typeof<uint64> parseUInt64Expr
+            | Λ ``-> checked.nativeint``  (_,_,[x1]) -> convertToNativeInteger x1 typeof<nativeint> true
+            | Λ ``-> checked.unativeint`` (_,_,[x1]) -> convertToNativeInteger x1 typeof<unativeint> true
 
             | Λ ``-> getArray``  (_, [|ArrayTypeQ(_elemTy);_;_|],[x1;x2]) -> 
                 Expression.ArrayIndex(ConvExpr env x1, ConvExpr env x2) |> asExpr
