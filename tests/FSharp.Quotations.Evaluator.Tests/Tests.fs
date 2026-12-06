@@ -1499,3 +1499,14 @@ module GithubIssues =
     let ``[6](https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/39)`` () =
         let t = <@ if 1 = 1 then () else (if 1 = 1 then ()) @>
         Assert.Equal((), t.Evaluate())
+
+    [<Fact>]
+    let ``[7](https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/42)`` () =
+        let number = 30
+        let pair = struct (1, "one")
+        let nine = struct (1, 2, 3, 4, 5, 6, 7, 8, 9)
+        checkEval "new" <@ struct (number, "thirty") @> (struct (30, "thirty"))
+        checkEval "new nine" <@ struct (number, 2, 3, 4, 5, 6, 7, 8, 9) @> (struct (30, 2, 3, 4, 5, 6, 7, 8, 9))
+        checkEval "get" <@ let struct (a, _) = pair in a @> 1
+        checkEval "get nine" <@ let struct (a, _, _, _, _, _, g, h, i) = nine in a * 100 + g * 10 + h + i @> 187
+        checkEval "argument" <@ (fun (struct (a: int, b: int)) -> a + b) (struct (number, 2)) @> 32
