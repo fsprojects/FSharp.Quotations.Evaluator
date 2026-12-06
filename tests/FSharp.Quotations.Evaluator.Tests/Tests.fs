@@ -1406,6 +1406,33 @@ module CheckedTests =
          test "z6" (z6 = -2.0M<m>)
          test "z7" (z7 = 2.0M<m>)
          test "z10" (z10 = 1)
+
+    // https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/46
+    [<Fact>]
+    let ConversionCheckedTests() =
+        let raisesOverflow (q: Expr<'T>) =
+            new System.Action(fun () -> q.Evaluate() |> ignore)
+            |> Assert.Throws<System.OverflowException>
+            |> ignore
+
+        let big = 300
+        let negative = -1
+        let huge = 3e10
+        raisesOverflow <@ Checked.byte big @>
+        raisesOverflow <@ Checked.sbyte big @>
+        raisesOverflow <@ Checked.int16 (big * 1000) @>
+        raisesOverflow <@ Checked.uint16 negative @>
+        raisesOverflow <@ Checked.int huge @>
+        raisesOverflow <@ Checked.int32 huge @>
+        raisesOverflow <@ Checked.uint32 negative @>
+        raisesOverflow <@ Checked.int64 (huge * huge) @>
+        raisesOverflow <@ Checked.uint64 negative @>
+        raisesOverflow <@ Checked.char negative @>
+        raisesOverflow <@ Checked.byte "300" @>
+
+        checkEval "Checked.byte" <@ Checked.byte (big - 45) @> 255uy
+        checkEval "Checked.char" <@ Checked.char (big - 235) @> 'A'
+        checkEval "Checked.uint64" <@ Checked.uint64 big @> 300UL
           
 module ParseTests =
     [<Fact>]
@@ -1461,6 +1488,21 @@ module ParseTests =
         test "parseUint16" (parseUint16 = 42us)
         test "parseUint32" (parseUint32 = 42u)
         test "parseUint64" (parseUint64 = 42UL)
+
+    // https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/46
+    [<Fact>]
+    let ParseOverflowTests() =
+        let raisesOverflow (q: Expr<'T>) =
+            new System.Action(fun () -> q.Evaluate() |> ignore)
+            |> Assert.Throws<System.OverflowException>
+            |> ignore
+
+        // F# checks the range when it parses a string to these types, also in the unchecked conversions.
+        raisesOverflow <@ byte "300" @>
+        raisesOverflow <@ sbyte "200" @>
+        raisesOverflow <@ int16 "40000" @>
+        raisesOverflow <@ uint16 "70000" @>
+        test "parseSbyte" ((<@ sbyte "-128" @> |> eval) = -128y)
 
 module GithubIssues =
     [<Fact>]

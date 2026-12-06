@@ -331,10 +331,11 @@ let parseInt64Expr argsP = Expression.Call(null, parseInt64M, argsP)
 let parseUInt32Expr argsP = Expression.Call(null, parseUInt32M, argsP)
 let parseUInt64Expr argsP = Expression.Call(null, parseUInt64M, argsP)
 
-let parseSByteExpr argsP = Expression.Convert(Expression.Call(null, parseInt32M, argsP), typeof<sbyte>)
-let parseInt16Expr argsP = Expression.Convert(Expression.Call(null, parseInt32M, argsP), typeof<int16>)
-let parseByteExpr argsP = Expression.Convert(Expression.Call(null, parseUInt32M, argsP), typeof<byte>)
-let parseUInt16Expr argsP = Expression.Convert(Expression.Call(null, parseUInt32M, argsP), typeof<uint16>)
+// F# checks the range when it parses these types (conv.ovf), also in the unchecked conversions.
+let parseSByteExpr argsP = Expression.ConvertChecked(Expression.Call(null, parseInt32M, argsP), typeof<sbyte>)
+let parseInt16Expr argsP = Expression.ConvertChecked(Expression.Call(null, parseInt32M, argsP), typeof<int16>)
+let parseByteExpr argsP = Expression.ConvertChecked(Expression.Call(null, parseUInt32M, argsP), typeof<byte>)
+let parseUInt16Expr argsP = Expression.ConvertChecked(Expression.Call(null, parseUInt32M, argsP), typeof<uint16>)
 
 let private parseSingleM = typeof<float32>.GetMethod("Parse", [|typeof<string>; typeof<Globalization.NumberStyles>; typeof<IFormatProvider>|])
 let private parseDoubleM = typeof<float>.GetMethod("Parse", [|typeof<string>; typeof<Globalization.NumberStyles>; typeof<IFormatProvider>|])
