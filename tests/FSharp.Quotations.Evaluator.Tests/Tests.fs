@@ -661,6 +661,36 @@ let GenericUnionTests() =
         checkEval "2ver9eWrw32" (<@ match c1 with GUnion10.Case1 s -> s | GUnion10.Case2 -> "woof" @>) "meow"
         checkEval "2ver9eErw33" (<@ match c2 with GUnion10.Case1 s -> s | GUnion10.Case2 -> "woof" @>) "woof"
 
+[<System.Flags>]
+type ByteFlags =
+    | Read = 1uy
+    | Write = 2uy
+    | Top = 0x80uy
+
+[<System.Flags>]
+type UInt64Flags =
+    | Low = 1UL
+    | Top = 0x8000000000000000UL
+
+// https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/47
+[<Fact>]
+let EnumBitwiseOperatorTests() =
+        let flags = System.Reflection.BindingFlags.Public
+        let other = System.Reflection.BindingFlags.Static ||| System.Reflection.BindingFlags.Public
+        checkEval "|||" <@ flags ||| other @> (flags ||| other)
+        checkEval "&&&" <@ flags &&& other @> (flags &&& other)
+        checkEval "^^^" <@ flags ^^^ other @> (flags ^^^ other)
+        checkEval "~~~" <@ ~~~flags @> (~~~flags)
+
+        let small = ByteFlags.Read ||| ByteFlags.Top
+        checkEval "||| (byte)" <@ small ||| ByteFlags.Write @> (small ||| ByteFlags.Write)
+        checkEval "~~~ (byte)" <@ ~~~small @> (~~~small)
+
+        let large = UInt64Flags.Top
+        checkEval "||| (uint64)" <@ large ||| UInt64Flags.Low @> (large ||| UInt64Flags.Low)
+        checkEval "^^^ (uint64)" <@ large ^^^ UInt64Flags.Top @> (large ^^^ UInt64Flags.Top)
+        checkEval "~~~ (uint64)" <@ ~~~large @> (~~~large)
+
 [<Fact>]
 let InlinedOperationsStillDynamicallyAvailableTests() = 
 
