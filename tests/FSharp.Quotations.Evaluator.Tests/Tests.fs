@@ -944,6 +944,69 @@ let InlinedOperationsStillDynamicallyAvailableTests() =
 
         eval <@ Array.average [| 0.0 .. 1.0 .. 10000.0 |] @> |> ignore 
 
+type SignedEnum =
+    | MinusOne = -1
+    | One = 1
+
+/// Compares the value or the type of the exception with the result of the compiled code.
+let sameAsCompiled nm (q: Expr<'T>) (compiled: unit -> 'T) =
+    let result f = try Choice1Of2 (f ()) with e -> Choice2Of2 (e.GetType())
+    check nm (result (fun () -> q.Evaluate())) (result compiled)
+
+let inline nativeConversions (value: ^T) =
+    sameAsCompiled (sprintf "nativeint %A" value) <@ nativeint value @> (fun () -> nativeint value)
+    sameAsCompiled (sprintf "unativeint %A" value) <@ unativeint value @> (fun () -> unativeint value)
+    sameAsCompiled (sprintf "Checked.nativeint %A" value) <@ Checked.nativeint value @> (fun () -> Checked.nativeint value)
+    sameAsCompiled (sprintf "Checked.unativeint %A" value) <@ Checked.unativeint value @> (fun () -> Checked.unativeint value)
+
+// https://github.com/fsprojects/FSharp.Quotations.Evaluator/issues/48
+[<Fact>]
+let UnaryPlusAndNativeIntegerTests() =
+        let number = 30
+        let small = 200uy
+        let price = 2.5m
+        let big = 5I
+        checkEval "+number" <@ +number @> 30
+        checkEval "+small" <@ +small @> 200uy
+        checkEval "+price" <@ +price @> 2.5m
+        checkEval "+big" <@ +big @> 5I
+
+        nativeConversions -1y
+        nativeConversions -1s
+        nativeConversions -1
+        nativeConversions System.Int64.MinValue
+        nativeConversions 255uy
+        nativeConversions 65535us
+        nativeConversions System.UInt32.MaxValue
+        nativeConversions System.UInt64.MaxValue
+        nativeConversions 0x8000000000000000UL
+        nativeConversions (char 65535)
+        nativeConversions -1.5
+        nativeConversions 2.7e31
+        nativeConversions nan
+        nativeConversions 2.5f
+        nativeConversions -1n
+        nativeConversions (~~~0un)
+        nativeConversions SignedEnum.MinusOne
+
+        // F# 4.7 does not convert a string or a decimal to a native integer, but newer versions of F# do.
+        // Thus, these quotations call the F# 4.7 methods with such an argument.
+        let convert (template: Expr) (argument: obj) =
+            match template with
+            | Call (None, methodInfo, [_]) ->
+                let methodInfo = methodInfo.GetGenericMethodDefinition().MakeGenericMethod [| argument.GetType() |]
+                let quotation = Expr.Call(methodInfo, [Expr.Value(argument, argument.GetType())])
+                try Choice1Of2 (quotation.EvaluateUntyped()) with e -> Choice2Of2 (e.GetType())
+            | _ -> failwith "Unexpected quotation"
+        let overflow = Choice2Of2 typeof<System.OverflowException>
+        check "nativeint \"0x10\"" (convert <@@ nativeint 0 @@> "0x10") (Choice1Of2 (box 16n))
+        check "nativeint \"-1\"" (convert <@@ nativeint 0 @@> "-1") (Choice1Of2 (box -1n))
+        check "unativeint \"-1\"" (convert <@@ unativeint 0 @@> "-1") overflow
+        check "Checked.unativeint \"42\"" (convert <@@ Checked.unativeint 0 @@> "42") (Choice1Of2 (box 42un))
+        check "nativeint 2.5m" (convert <@@ nativeint 0 @@> 2.5m) (Choice1Of2 (box 2n))
+        check "unativeint -1.5m" (convert <@@ unativeint 0 @@> -1.5m) overflow
+        check "Checked.nativeint -1.5m" (convert <@@ Checked.nativeint 0 @@> -1.5m) (Choice1Of2 (box -1n))
+
 [<Fact>]
 let LanguagePrimitiveCastingUnitsOfMeasure() = 
 
