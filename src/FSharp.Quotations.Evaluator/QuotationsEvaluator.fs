@@ -194,6 +194,16 @@ module QuotationEvaluationTypes =
             let unary x1 f     = f (ConvExpr env x1) |> asExpr
             let binary x1 x2 f = f (ConvExpr env x1, ConvExpr env x2) |> asExpr
 
+            // LINQ defines the bitwise operators only for integral and Boolean types. Thus, the operands
+            // of an enum type are converted to the underlying type, and the result back to the enum type.
+            let toUnderlyingType (x: Expr) = Expression.Convert (ConvExpr env x, Enum.GetUnderlyingType x.Type) |> asExpression
+            let bitwiseUnary (x1: Expr) f =
+                if x1.Type.IsEnum then Expression.Convert (f (toUnderlyingType x1), x1.Type) |> asExpr
+                else unary x1 f
+            let bitwiseBinary (x1: Expr) x2 f =
+                if x1.Type.IsEnum then Expression.Convert (f (toUnderlyingType x1, toUnderlyingType x2), x1.Type) |> asExpr
+                else binary x1 x2 f
+
             let convertOrParse (x1: Expr) t parse =
                 if x1.Type = typeof<string> then
                     parse (ConvExprs env args) |> asExpr
@@ -252,10 +262,10 @@ module QuotationEvaluationTypes =
 
             | Λ ``-> <<<`` (_,_,[x1;x2]) -> binary x1 x2 Expression.LeftShift
             | Λ ``-> >>>`` (_,_,[x1;x2]) -> binary x1 x2 Expression.RightShift
-            | Λ ``-> &&&`` (_,_,[x1;x2]) -> binary x1 x2 Expression.And
-            | Λ ``-> |||`` (_,_,[x1;x2]) -> binary x1 x2 Expression.Or
-            | Λ ``-> ^^^`` (_,_,[x1;x2]) -> binary x1 x2 Expression.ExclusiveOr
-            | Λ ``-> ~~~`` (_,_,[x1])    -> unary  x1    Expression.Not
+            | Λ ``-> &&&`` (_,_,[x1;x2]) -> bitwiseBinary x1 x2 Expression.And
+            | Λ ``-> |||`` (_,_,[x1;x2]) -> bitwiseBinary x1 x2 Expression.Or
+            | Λ ``-> ^^^`` (_,_,[x1;x2]) -> bitwiseBinary x1 x2 Expression.ExclusiveOr
+            | Λ ``-> ~~~`` (_,_,[x1])    -> bitwiseUnary  x1    Expression.Not
                  /// REVIEW: bitwise operations with method witnesses
 
             | Λ ``-> checked~-`` (_,_,[x1])    -> unary  x1    Expression.NegateChecked
